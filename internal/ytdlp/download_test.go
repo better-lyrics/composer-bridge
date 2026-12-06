@@ -198,3 +198,15 @@ func TestDownloadToFile_RegressionConcurrentDownloadsToOneDestBothSucceed(t *tes
 		t.Errorf("files after both downloads: %q, want only the destination", names)
 	}
 }
+
+// yt-dlp 2026.12.06 crashes on every video when player_skip includes configs.
+func TestDownloadToFile_RegressionRetriesWithoutConfigsSkipWhenYtdlpCrashes(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "Song [ZEcqHA7dbwM].opus")
+	script := writeFakeYtdlp(t, `echo "[youtube] Extracting URL"
+case "$*" in *player_skip=configs*) echo "`+unboundLocalCrash+`" >&2; exit 1;; esac
+`+touchOutputArg)
+
+	if _, err := DownloadToFile(context.Background(), script, "ZEcqHA7dbwM", "opus", dest, "", true); err != nil {
+		t.Fatalf("DownloadToFile: %v", err)
+	}
+}

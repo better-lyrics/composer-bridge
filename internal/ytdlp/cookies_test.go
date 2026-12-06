@@ -10,7 +10,7 @@ import (
 )
 
 func TestBuildExtractorArgs_RegressionDefaultLeavesClientChoiceToYtdlp(t *testing.T) {
-	got := BuildExtractorArgs(false)
+	got := buildExtractorArgs(false, playerSkip)
 	if strings.Contains(got, "player_client") {
 		t.Errorf("default args must not pin player clients (pinned android_vr,web_safari started failing with HTTP 403), got %q", got)
 	}
@@ -20,7 +20,7 @@ func TestBuildExtractorArgs_RegressionDefaultLeavesClientChoiceToYtdlp(t *testin
 }
 
 func TestBuildExtractorArgs_PreferPremiumAddsWebMusicToDefaults(t *testing.T) {
-	got := BuildExtractorArgs(true)
+	got := buildExtractorArgs(true, playerSkip)
 	if !strings.Contains(got, "player_client=default,web_music") {
 		t.Errorf("prefer-premium args should add web_music on top of yt-dlp's default clients, got %q", got)
 	}

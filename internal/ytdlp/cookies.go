@@ -21,18 +21,16 @@ func CookiesPath(dataDir string) string {
 	return filepath.Join(dataDir, cookiesFilename)
 }
 
-// BuildExtractorArgs returns the youtube extractor-args string for yt-dlp.
+// buildExtractorArgs returns the youtube extractor-args string for yt-dlp.
 // Player clients are left to yt-dlp, whose defaults track YouTube changes
 // through the daily binary refresh; pinning them broke downloads when YouTube
 // began requiring PO tokens for android_vr. preferPremium adds web_music on
 // top of the defaults for YouTube Music's higher quality tier.
-// player_skip=configs,initial_data skips redundant Innertube round trips.
-func BuildExtractorArgs(preferPremium bool) string {
-	const skip = "player_skip=configs,initial_data"
+func buildExtractorArgs(preferPremium bool, skip string) string {
 	if preferPremium {
-		return "youtube:player_client=default,web_music;" + skip
+		return "youtube:player_client=default,web_music;player_skip=" + skip
 	}
-	return "youtube:" + skip
+	return "youtube:player_skip=" + skip
 }
 
 // HasCookies reports whether a cookies.txt exists in dataDir. Treats stat
