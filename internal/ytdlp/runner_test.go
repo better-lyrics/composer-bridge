@@ -477,3 +477,39 @@ func TestStreamAudio_DefaultExcludesWebMusic(t *testing.T) {
 		t.Fatalf("argv unexpectedly contains web_music when preferPremium=false: %s", argv)
 	}
 }
+
+const unboundLocalCrash = `ERROR: cannot access local variable 'new_player_ytcfg' where it is not associated with a value`
+
+func countRuns(t *testing.T, body string) (string, func() int) {
+	t.Helper()
+	counter := filepath.Join(t.TempDir(), "runs")
+	script := writeFakeYtdlp(t, `echo run >> `+counter+`; `+body)
+	return script, func() int {
+		raw, err := os.ReadFile(counter)
+		if err != nil {
+			t.Fatalf("read run counter: %v", err)
+		}
+		return strings.Count(string(raw), "run")
+	}
+}
+
+func TestFetchInfo_UnrelatedFailureIsNotRetried(t *testing.T) {
+	script, runs := countRuns(t, `echo "ERROR: [youtube] ZEcqHA7dbwM: Video unavailable" >&2; exit 1`)
+	if _, err := FetchInfo(context.Background(), script, "ZEcqHA7dbwM", "", false); err == nil {
+		t.Fatal("FetchInfo: want error")
+	}
+	if n := runs(); n != 1 {
+		t.Errorf("yt-dlp runs: got %d, want 1", n)
+	}
+}
+
+func TestStreamAudio_CrashAfterAudioReachedWriterIsNotRetried(t *testing.T) {
+	script, runs := countRuns(t, `printf 'partial'; echo "`+unboundLocalCrash+`" >&2; exit 1`)
+	var buf bytes.Buffer
+	if err := StreamAudio(context.Background(), script, "ZEcqHA7dbwM", "opus", "", false, &buf); err == nil {
+		t.Fatal("StreamAudio: want error")
+	}
+	if n := runs(); n != 1 || buf.String() != "partial" {
+		t.Errorf("runs %d, writer %q; want 1 run and the partial bytes once", n, buf.String())
+	}
+}

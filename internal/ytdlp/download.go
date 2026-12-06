@@ -1,13 +1,11 @@
 package ytdlp
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -81,27 +79,25 @@ func DownloadToFile(ctx context.Context, ytdlpPath, videoID, format, destPath, c
 		return 0, err
 	}
 	defer removeStaging(staging)
-	args := []string{
-		"-f", FormatSelector(format),
-		"-o", staging,
-		"--no-playlist",
-		"--force-overwrites",
-		"--extractor-args", BuildExtractorArgs(preferPremium),
-	}
-	if cookiesPath != "" {
-		args = append(args, "--cookies", cookiesPath)
-	}
-	args = append(args, videoURL(videoID))
-	if format == "mp3" {
-		args = append([]string{"--extract-audio", "--audio-format", "mp3"}, args...)
-	}
-	cmd := exec.CommandContext(ctx, ytdlpPath, args...)
-	cmd.WaitDelay = killWaitDelay
-	cmd.Env = execEnv()
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return 0, fmt.Errorf("yt-dlp download %s: %w (stderr: %s)", videoID, err, stderrTail(&stderr))
+	err = run(ctx, ytdlpPath, "download", videoID, preferPremium, nil, func(extractorArgs string) []string {
+		args := []string{
+			"-f", FormatSelector(format),
+			"-o", staging,
+			"--no-playlist",
+			"--force-overwrites",
+			"--extractor-args", extractorArgs,
+		}
+		if cookiesPath != "" {
+			args = append(args, "--cookies", cookiesPath)
+		}
+		args = append(args, videoURL(videoID))
+		if format == "mp3" {
+			args = append([]string{"--extract-audio", "--audio-format", "mp3"}, args...)
+		}
+		return args
+	})
+	if err != nil {
+		return 0, err
 	}
 	if err := os.Rename(staging, destPath); err != nil {
 		return 0, fmt.Errorf("move downloaded file into place: %w", err)
