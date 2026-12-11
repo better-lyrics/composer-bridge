@@ -44,7 +44,7 @@ The bridge also serves an [MCP](https://modelcontextprotocol.io) endpoint at `ht
      ```
 3. Optionally, install the skills that teach the agent each workflow:
    - `composer-lyrics`, for lyric text, transliterations, translations and splitting a reading across timed syllables: `npx skills add better-lyrics/composer-bridge@composer-lyrics -g`
-   - `composer-sync`, for syncing: separating vocals, placing lines, auto-aligning and refining syllable timing by ear and eye: `npx skills add better-lyrics/composer-bridge@composer-sync -g`
+   - `composer-sync`, for syncing: separating vocals, placing lines, auto-aligning and refining syllable timing by ear and eye, then romanizing and translating a non-English song: `npx skills add better-lyrics/composer-bridge@composer-sync -g`
 
 The bridge only relays. Every tool runs inside the Composer tab, and every change is one undo step there. Lines an agent times are marked as agent-timed until you change them, so its timing is never counted as reviewed by a person. An agent names its model and harness before it times anything, and Composer records that in the project, its exports and its shared timing data. Lines it couldn't settle show a flag in the Timeline with its note. With several projects open in different tabs, the agent picks one with `list_projects`. The endpoint refuses requests from web pages (any `Origin` header) and from non-loopback hosts.
 
