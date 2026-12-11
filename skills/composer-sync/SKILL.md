@@ -1,11 +1,11 @@
 ---
 name: composer-sync
-description: Sync the lyrics open in Composer to the song through its `composer` MCP server - separate the vocals, place each line, auto-align the words, then refine syllable timing by listening to clips with timing clicks, looking at the Timeline's spectrogram and pitch, and reading vocal onsets. Use when the user asks to sync, time, align or re-time lyrics in Composer, fix syllable or word timing, or check that a song's timing is right.
+description: Sync the lyrics open in Composer to the song through its `composer` MCP server - separate the vocals, place each line, auto-align the words, then refine syllable timing by listening to clips with timing clicks, looking at the Timeline's spectrogram and pitch, and reading vocal onsets. For a non-English song it also writes romanizations and translations. Use when the user asks to sync, time, align or re-time lyrics in Composer, fix syllable or word timing, or check that a song's timing is right.
 ---
 
 # Composer sync
 
-Composer runs in the user's browser. Composer Bridge relays MCP calls to the tab that has the project open. Every write is one undo step there, and lines you time are marked as timed by an agent until a person changes them, so a person still reviews your work. Transliterations and translations belong to the `composer-lyrics` skill.
+Composer runs in the user's browser. Composer Bridge relays MCP calls to the tab that has the project open. Every write is one undo step there, and lines you time are marked as timed by an agent until a person changes them, so a person still reviews your work. A synced non-English song also gets romanizations and translations (step 10), written the way the `composer-lyrics` skill describes.
 
 ## Use Composer's aligner, then your own ears and eyes
 
@@ -32,7 +32,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:7777/mcp \
 3. `get_best_practices`, and follow it: it is Composer's house style for what is a line, background vocals, syllable splits and timing.
 4. `get_sync_state`, and follow its `next` from here on.
 5. **Vocals.** `separate_vocals`, then `wait_for_job` until `status` is `done`. On a CPU it takes several minutes. Call `wait_for_job` one call at a time, never several in parallel: parallel waits all return at once.
-6. **Text.** Before timing, make the lines match what is sung: `delete_lines` for text that is never sung (notes, credits, section tags), `insert_lines` for sung lyrics missing from the text, `edit_lines` for wrong words and background vocals (`backgroundText`, an empty string clears it). Read `get_lines` again after any of these: reconciling text can move a line's id to another row, and the reply lists `lineIdChanges`, `newLineIds` and `removedLineIds`.
+6. **Text.** Check the song language with `get_project`; if it is missing or wrong for what is sung, fix it with `set_project_language` (Auto-align reads it). Before timing, make the lines match what is sung: `delete_lines` for text that is never sung (notes, credits, section tags), `insert_lines` for sung lyrics missing from the text, `edit_lines` for wrong words and background vocals (`backgroundText`, an empty string clears it). Read `get_lines` again after any of these: reconciling text can move a line's id to another row, and the reply lists `lineIdChanges`, `newLineIds` and `removedLineIds`.
 7. **Lines.** For untimed lines, `listen` to the mix 30 s at a time (`source: "mix"`, `cues: "lines"`) and note where each line's first word starts. Place them with `set_line_timing`, begins only. A begin up to about 2 s off is fine: Auto-align looks around it. Give `end` only for a line followed by a long instrumental gap.
 8. **Words.** `auto_align`, then `wait_for_job`. In the result, check `fellBack` lines (split evenly because the model couldn't place them; often a misspelling or a number written as digits, fix it with `edit_lines`, then align those lines again) and `guessedWords` first.
 9. **Refine**, about 5 to 10 s at a time, through the whole song:
@@ -41,7 +41,11 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:7777/mcp \
    - `view_timeline` over 2 to 6 s when you need to see it: syllable blocks sit under the spectrogram and the pitch lane, numbered as in the reply's `blocks`.
    - Fix with `set_word_timing`. Take times from the numbers (onsets, voiced runs, the blocks list), not from pixels. Pass the line's `timingVersion` from `get_lines`.
    - Listen again to confirm.
-10. **Hand off.** `flag_for_review` the lines you couldn't settle, with a one-sentence note each (a fade-out, an ad-lib under the lead). Finish with `get_sync_state`, and report what you changed, what you flagged, and that every line you timed shows as agent-timed until the user checks it.
+10. **Languages.** If any of the lyrics aren't English, write them once the timing and syllable splits are final, since a split changes the syllables a romanization is aligned to. Follow the `composer-lyrics` skill for the format and the warnings to clear; in short:
+    - Lyrics in a non-Latin script (Japanese, Korean, Chinese, Cyrillic, and others): romanize with `set_transliterations`, the reading as sung, then fix any alignment warnings with `align_transliteration`.
+    - Any non-English lyrics: translate into English with `set_translations` (`en`), one natural translation per line, background vocals in `backgroundText`. Add other languages only when the user asks.
+    - In a mixed song, only the non-English lines need this. Finish with `get_project`: `linesWithIssues` should be 0.
+11. **Hand off.** `flag_for_review` the lines you couldn't settle, with a one-sentence note each (a fade-out, an ad-lib under the lead). Finish with `get_sync_state`, and report what you changed, what you flagged, the romanizations and translations you wrote, and that every line you timed shows as agent-timed until the user checks it.
 
 ## Placing syllable edges
 
