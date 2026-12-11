@@ -32,7 +32,7 @@ The Library view shows every track you've fetched, with thumbnails, a search box
 
 ## Use with AI agents (MCP)
 
-The bridge also serves an [MCP](https://modelcontextprotocol.io) endpoint at `http://localhost:7777/mcp`, so Claude Code, Codex and other MCP clients can work on the lyrics open in Composer: write transliterations and translations, and fix the transliteration alignment warnings in the Languages tab.
+The bridge also serves an [MCP](https://modelcontextprotocol.io) endpoint at `http://localhost:7777/mcp`, so Claude Code, Codex and other MCP clients can work on the lyrics open in Composer: write transliterations and translations, fix the transliteration alignment warnings in the Languages tab, and sync the lyrics to the song. For syncing, an agent that takes audio and images can listen to clips with a click at each timed syllable and see the Timeline's spectrogram, pitch and word blocks, much as you would in Composer.
 
 1. In Composer, open Advanced settings and turn on "Let AI agents edit through Composer Bridge".
 2. Add the server to your agent:
@@ -42,9 +42,11 @@ The bridge also serves an [MCP](https://modelcontextprotocol.io) endpoint at `ht
      [mcp_servers.composer]
      url = "http://localhost:7777/mcp"
      ```
-3. Optionally, install the `composer-lyrics` skill, which teaches the agent the workflow and how to split a reading across timed syllables: `npx skills add better-lyrics/composer-bridge@composer-lyrics -g`
+3. Optionally, install the skills that teach the agent each workflow:
+   - `composer-lyrics`, for lyric text, transliterations, translations and splitting a reading across timed syllables: `npx skills add better-lyrics/composer-bridge@composer-lyrics -g`
+   - `composer-sync`, for syncing: separating vocals, placing lines, auto-aligning and refining syllable timing by ear and eye: `npx skills add better-lyrics/composer-bridge@composer-sync -g`
 
-The bridge only relays. Every tool runs inside the Composer tab, and every change is one undo step there. With several projects open in different tabs, the agent picks one with `list_projects`. The endpoint refuses requests from web pages (any `Origin` header) and from non-loopback hosts.
+The bridge only relays. Every tool runs inside the Composer tab, and every change is one undo step there. Lines an agent times are marked as agent-timed until you change them, so its timing is never counted as reviewed by a person. An agent names its model and harness before it times anything, and Composer records that in the project, its exports and its shared timing data. Lines it couldn't settle show a flag in the Timeline with its note. With several projects open in different tabs, the agent picks one with `list_projects`. The endpoint refuses requests from web pages (any `Origin` header) and from non-loopback hosts.
 
 ## Troubleshooting
 
