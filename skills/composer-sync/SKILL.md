@@ -1,6 +1,6 @@
 ---
 name: composer-sync
-description: Sync the lyrics open in Composer to the song through its `composer` MCP server - separate the vocals, place each line, auto-align the words, then refine syllable timing by listening to clips with timing clicks, looking at the Timeline's spectrogram and pitch, and reading vocal onsets. For a non-English song it also writes romanizations and translations. Use when the user asks to sync, time, align or re-time lyrics in Composer, fix syllable or word timing, or check that a song's timing is right.
+description: Sync the lyrics open in Composer to the song through its `composer` MCP server - separate the vocals, place each line, auto-align the words, then refine syllable timing by listening to clips with timing clicks, looking at the Timeline's spectrogram and pitch, and reading vocal onsets (inspect_window gives all three for a window in one call). For a non-English song it also writes romanizations and translations. Use when the user asks to sync, time, align or re-time lyrics in Composer, fix syllable or word timing, or check that a song's timing is right.
 ---
 
 # Composer sync
@@ -9,7 +9,7 @@ Composer runs in the user's browser. Composer Bridge relays MCP calls to the tab
 
 ## Use Composer's aligner, then your own ears and eyes
 
-Use Composer's built-in `auto_align` for initial word timing. Refine and verify using your native listening and vision with `listen`, `view_timeline` and `get_vocal_activity`. Don't use external transcription, alignment or audio-analysis tools: no Whisper or other speech recognition, and no saving the clips to process them with scripts or libraries. If you can't hear the clips or see the images, tell the user instead of working around it.
+Use Composer's built-in `auto_align` for initial word timing. Refine and verify using your native listening and vision with `inspect_window` (or `listen`, `view_timeline` and `get_vocal_activity` on their own). Don't use external transcription, alignment or audio-analysis tools: no Whisper or other speech recognition, and no saving the clips to process them with scripts or libraries. If you can't hear the clips or see the images, tell the user instead of working around it.
 
 ## When the tools are missing or fail
 
@@ -22,7 +22,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:7777/mcp \
 
 - Connection refused: Composer Bridge isn't running. Ask the user to start it.
 - `200` but a tool says "Composer isn't connected": in Composer, Advanced settings, turn on "Let AI agents edit through Composer Bridge".
-- `get_sync_state` is missing but the language tools are there: the Composer tab is older than the sync tools. Ask the user to reload Composer.
+- `get_sync_state` or `inspect_window` is missing but the language tools are there: the Composer tab is older than the sync tools. Ask the user to reload Composer.
 - `listen` returns no audio you can hear: your MCP client speaks a protocol older than 2025-03-26, or you don't take audio. Tell the user, and only go on with `view_timeline` and `get_vocal_activity` if they agree.
 
 ## Workflow
@@ -36,11 +36,10 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:7777/mcp \
 7. **Lines.** For untimed lines, `listen` to the mix 30 s at a time (`source: "mix"`, `cues: "lines"`) and note where each line's first word starts. Place them with `set_line_timing`, begins only. A begin up to about 2 s off is fine: Auto-align looks around it. Give `end` only for a line followed by a long instrumental gap.
 8. **Words.** `auto_align`, then `wait_for_job`. In the result, check `fellBack` lines (split evenly because the model couldn't place them; often a misspelling or a number written as digits, fix it with `edit_lines`, then align those lines again) and `guessedWords` first.
 9. **Refine**, about 5 to 10 s at a time, through the whole song:
-   - `get_vocal_activity` for the window. `syllables[].beginOffsetMs` is how far each syllable's begin is from the nearest onset; voiced runs show where notes are held.
-   - `listen` to the vocals (`cues: "syllables"`). A high click marks each syllable start, a low click each line start. A click before the sung syllable means it starts early; after, late. For fast passages use `speed: 0.75` or `0.5`: the pitch stays, and `songTime` in the cue list stays in song seconds.
-   - `view_timeline` over 2 to 6 s when you need to see it: syllable blocks sit under the spectrogram and the pitch lane, numbered as in the reply's `blocks`.
-   - Fix with `set_word_timing`. Take times from the numbers (onsets, voiced runs, the blocks list), not from pixels. Pass the line's `timingVersion` from `get_lines`.
-   - Listen again to confirm.
+   - `inspect_window` for the window. One call gives the vocals with syllable clicks, the Timeline image, the vocal activity and each line's syllables with its `timingVersion`. A high click marks each syllable start, a low click each line start; a click before the sung syllable means it starts early, after means late. `activity.syllables[].beginOffsetMs` is how far each begin is from the nearest onset, and voiced runs show where notes are held. For fast passages pass `speed: 0.75` or `0.5`: the pitch stays, and `songTime` in the cue list stays in song seconds.
+   - Fix with `set_word_timing`, passing the line's `timingVersion` from the reply. Take times from the numbers (onsets, voiced runs, the blocks list), not from pixels.
+   - Inspect the window again to confirm.
+   - `listen`, `view_timeline` and `get_vocal_activity` still work on their own: `listen` for longer stretches (up to 60 s) or the mix, `view_timeline` for up to 30 s to see where lines sit.
 10. **Languages.** If any of the lyrics aren't English, write them once the timing and syllable splits are final, since a split changes the syllables a romanization is aligned to. Follow the `composer-lyrics` skill for the format and the warnings to clear; in short:
     - Lyrics in a non-Latin script (Japanese, Korean, Chinese, Cyrillic, and others): romanize with `set_transliterations`, the reading as sung, then fix any alignment warnings with `align_transliteration`.
     - Any non-English lyrics: translate into English with `set_translations` (`en`), one natural translation per line, background vocals in `backgroundText`. Add other languages only when the user asks.
