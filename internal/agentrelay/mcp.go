@@ -16,12 +16,17 @@ import (
 )
 
 // supportedProtocolVersions lists the MCP revisions this server speaks, newest
-// first. It only uses tools, whose wire format is the same in all of them.
+// first. It only uses tools, whose wire format is the same in all of them,
+// except that listen's audio results need 2025-03-26 or newer to be read.
 var supportedProtocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 const serverInstructions = "Composer is a lyrics editor running in the user's browser. " +
-	"Call list_projects to see the projects open in Composer, then get_project and get_lines (withIssues: true) to find the warnings the Languages tab shows. " +
-	"Write with set_transliterations, set_translations and align_transliteration. Each write is one undo step the user can revert in Composer."
+	"Call list_projects to see the projects open in Composer (pass projectId on every call when there are several), then get_project, and follow get_best_practices, Composer's house style for lyrics. " +
+	"For transliterations and translations, find the Languages tab's warnings with get_lines (withIssues: true) and write with set_transliterations, set_translations and align_transliteration. " +
+	"To sync timing, first call identify_agent with your model name, version and harness, then get_sync_state, and follow its next step: separate_vocals, set_line_timing, auto_align, then refine syllables with set_word_timing. " +
+	"Use Composer's built-in auto_align for initial word timing. Refine and verify using native listening and vision: inspect_window gives the cued vocals, the Timeline image and the onsets for a window in one call, and listen, view_timeline and get_vocal_activity work on their own. Don't use external transcription, alignment or audio-analysis tools. " +
+	"Separation, auto-align and pitch analysis run as jobs: call wait_for_job, one call at a time, until they finish. " +
+	"Each write is one undo step the user can revert in Composer, and lines you time are marked as timed by an agent until a person changes them. Flag lines you couldn't settle with flag_for_review."
 
 var listProjectsTool = json.RawMessage(`{
   "name": "list_projects",
